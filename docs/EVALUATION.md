@@ -418,13 +418,18 @@ written entirely as paraphrases after the fact.
 
 Dense and rerank on the test set are **not reported here yet.** They require
 the embedding and cross-encoder weights, which the environment that produced
-this section could not load, and a number nobody has run does not go in a
-table. Reproduce with:
+this section could not reach (`huggingface.co` is outside its egress policy),
+and a number nobody has run does not go in a table.
+
+One command fills the block below, on a machine that can load the weights:
 
 ```bash
-python scripts/eval_retrieval.py --backends bm25 dense rerank --set test
+python scripts/report_test_set.py --write
 ```
 
-Those will be the first retrieval figures this project can quote without a
-caveat — including the honest answer to "did reranking actually help", which
-is currently unknown and should be stated as unknown.
+Whether reranking helped is **currently unknown**, and is written here as
+unknown rather than guessed.
+
+<!-- RESULTS:BEGIN - scripts/report_test_set.py --write 会替换这之间的内容 -->
+*(尚未运行。)*
+<!-- RESULTS:END -->
