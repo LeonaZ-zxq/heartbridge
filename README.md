@@ -16,7 +16,7 @@ You paste the conversation you're stuck in. HeartBridge classifies the risk leve
 
 | Metric | Result |
 |---|---|
-| Retrieval — clean test set, Recall@3 | BM25 **48.7%** · first number quotable without a caveat; dense and rerank pending (see [Results](#results)) |
+| Retrieval — clean test set, Recall@3 | dense **51.3%**, BM25 48.7% · measured on a set authored blind to the corpus (see [Results](#results)) |
 | Crisis detection — 61 labelled cases | recall **100%** (19/19), false alarms **0%** (0/27) · enforced as a CI release gate |
 | Test suite | **240 tests**, fully offline — no API key, no GPU, no network |
 
@@ -64,7 +64,20 @@ Two findings that changed the code:
 - **Hybrid retrieval lost to dense alone on the held-out set** (70.0% vs 76.7%). RRF weights both retrievers equally; when one is substantially weaker, fusion drags the result down. "Hybrid is always better" did not survive contact with the measurement, so the default backend is `dense`.
 - **Growing the knowledge base made the score worse — and the new cards were innocent.** Expanding from 49 to 101 cards dropped held-out R@3 from 76.7% to 60.0%. The obvious reading is that the new material was noise. Of the 12 failing queries, only one returned a new card. The real cause was that somatic cards were indexed as bare noun phrases ("short of breath") while queries arrive as full sentences ("he says he can't catch his breath") — same vocabulary, different *register*, so the two landed in different regions of the embedding space. Generating a sentence-form variant of every alias recovered R@3 to 70.0%, with no change to the data, the model or the backend. The new cards did not introduce the defect; they enlarged the candidate pool until an existing weakness stopped getting away with it.
 
-> **Caveat that matters more than the numbers: the held-out set is no longer clean.** It was used to choose the backend, then to diagnose the register defect, then to verify the fix. 70.0% should be read as evidence that the register hypothesis was correct — not as a publishable retrieval score. A third, never-inspected evaluation set is the current blocker, and no headline retrieval number should be quoted until it exists.
+> **The held-out set above is no longer clean**, and its numbers should be read accordingly. It was used to choose the backend, then to diagnose the register defect, then to verify the fix; 70.0% is evidence that the register hypothesis was right, not a retrieval score.
+
+A third set now exists — 39 queries authored with no access to the corpus and labelled without running the retriever — and it is the only one these figures may be quoted from:
+
+| Backend | Recall@1 | Recall@3 | MRR |
+|---|---|---|---|
+| BM25 | 28.2% | 48.7% | 0.376 |
+| **dense** | 30.8% | **51.3%** | 0.402 |
+| dense + bge-reranker-base | **35.9%** | 46.2% | 0.406 |
+
+Two things the clean set changed, both written up in [`docs/EVALUATION.md §5.5`](docs/EVALUATION.md):
+
+- **Dense's margin over BM25 was mostly an artefact of the measurement.** On held-out it was +36.7 pp; on clean data it is +2.6 pp. Held-out is thirty paraphrases of what the cards already say, which is exactly the condition bi-encoders win and lexical search loses. "Dense roughly doubles retrieval quality" was never true, and it is the sentence that would have ended up on a CV.
+- **Reranking was built, measured, and left off the default path.** The cross-encoder promotes the right card to rank 1 more often (+5.1 pp) and drops it out of the top three exactly as often (−5.1 pp), with MRR flat to three decimals — it redistributes rather than improves, because it scores topical overlap while these cards are selected on situational fit. The product shows three options, so R@3 is the metric that ships, and `rerank` is available but not the default.
 
 Full methodology in [`docs/EVALUATION.md`](docs/EVALUATION.md).
 

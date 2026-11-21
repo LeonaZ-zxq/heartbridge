@@ -431,5 +431,106 @@ Whether reranking helped is **currently unknown**, and is written here as
 unknown rather than guessed.
 
 <!-- RESULTS:BEGIN - scripts/report_test_set.py --write 会替换这之间的内容 -->
-*(尚未运行。)*
+Measured on the clean set, 101 cards, k=3.
+
+| Backend | Recall@1 | Recall@3 | MRR |
+|---|---|---|---|
+| bm25 | 28.2% | 48.7% | 0.376 |
+| dense | 30.8% | 51.3% | 0.402 |
+| rerank | 35.9% | 46.2% | 0.406 |
+
+Exact versus approximate vector search (latency over 39×10 queries):
+
+| Index | Recall@3 | p50 | p95 |
+|---|---|---|---|
+| dense / numpy | 51.3% | 2.81 ms | 3.31 ms |
+| dense / flat | 51.3% | 2.83 ms | 3.38 ms |
+| dense / hnsw | 51.3% | 2.79 ms | 3.32 ms |
+
+`numpy` and `flat` are both exact, so any difference in Recall@3 between them is a bug, not a trade-off. `hnsw` is the only row allowed to lose recall, and at 101 cards it is buying a latency saving the corpus does not need.
 <!-- RESULTS:END -->
+
+### 5.5 What the clean numbers changed
+
+Three results, two of them against expectation.
+
+#### 5.5.1 Dense's advantage was mostly an artefact of how held-out was written
+
+| Set | BM25 R@3 | Dense R@3 | Gap |
+|---|---|---|---|
+| held-out (101 cards) | 33.3% | 70.0% | **+36.7 pp** |
+| test (clean) | 48.7% | 51.3% | **+2.6 pp** |
+
+Dense still wins, but the margin collapses by an order of magnitude, and the
+reason is in how the two sets were built rather than in the retrievers.
+
+**The held-out set is paraphrases, all thirty of them**, written by rewording
+what the cards already said. Rewording preserves meaning while destroying
+surface form, which is precisely the condition a bi-encoder is built for and
+precisely the condition BM25 fails. A set made entirely of paraphrases is not
+a neutral benchmark; it is a benchmark tilted toward semantic matching, and it
+was authored by someone who already believed semantic matching was the answer.
+
+The clean set was never derived from the cards at all. Its queries share
+vocabulary with the corpus only where real language happens to overlap — which
+is often, because a worried partner and a guidance card about that worry use
+the same ordinary words. BM25 gets that overlap back, and most of dense's
+apparent lead turns out to have been the measurement.
+
+This does not reverse the backend decision: dense is still ahead on every
+metric on clean data, and `comm_075`-style register mismatches are real. What
+changes is the size of the claim. **"Dense roughly doubles retrieval quality"
+was never true; "dense is a few points better, and more robust to phrasing"
+is.** The first sentence is the one that would have gone on a CV.
+
+#### 5.5.2 Reranking did not help — and the metric it hurt is the one that ships
+
+| | Recall@1 | Recall@3 | MRR |
+|---|---|---|---|
+| dense | 30.8% | **51.3%** | 0.402 |
+| dense + bge-reranker-base | **35.9%** | 46.2% | 0.406 |
+
+The cross-encoder moves the right card to position 1 more often (+5.1 pp) and
+drops it out of the top three exactly as often (−5.1 pp). MRR is flat to three
+decimals. It is not improving the ranking; it is redistributing it.
+
+Two things follow.
+
+**The flat MRR says what kind of model mismatch this is.** `bge-reranker-base`
+scores topical relatedness between a query and a passage. These cards are
+*technique* cards: the correct one is whichever technique fits the situation,
+which is frequently not the one with the most word overlap. 「他躺了一整天，连
+澡都不洗」 is topically close to every card that mentions lying in bed, while
+the right answer is the one about bypassing deliberation with a small sensory
+action. A general-domain reranker has no representation of that distinction, so
+it reshuffles confidently and at random with respect to the thing being judged.
+
+**The product shows three options, so R@3 is the metric that ships.** A
+reranker that trades R@3 for R@1 is a straightforward regression here, whatever
+it would be worth in a search box that shows one answer. `rerank` therefore
+stays available as a backend and **is not the default** — the same outcome as
+hybrid in §1.2b, reached the same way.
+
+Writing the layer and then measuring it out of the default path is the point.
+The alternative — shipping it because the JD mentions reranking — would have
+cost 5 points of the metric the product actually uses.
+
+#### 5.5.3 The index cannot be the bottleneck, because encoding is
+
+All three vector indexes return identical Recall@3 and identical latency
+(p50 2.79–2.83 ms, within noise of each other). Two separate reasons, and both
+are worth stating:
+
+- `numpy` and `flat` are exact, so identical recall is the required result, not
+  a pleasant one. A difference there would have been a bug.
+- `hnsw` loses nothing either, because approximate search over 101 vectors with
+  M=32 visits essentially the whole graph. There is no approximation happening.
+
+The latency is the more useful finding. BM25, which runs no model, answers in
+**0.20 ms**; every dense configuration takes ~2.8 ms regardless of index. The
+~2.6 ms difference is the query passing through the sentence-transformer, and
+nearest-neighbour search over 101 × 512 floats is lost in the noise beneath it.
+
+So no index change can make this faster. Only a smaller encoder could — and at
+2.8 ms nothing needs to. `numpy` stays the default, now for a measured reason
+rather than an assumed one.
