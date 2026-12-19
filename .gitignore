@@ -38,3 +38,5 @@ docs/INTERVIEW.md
 .DS_Store
 .idea/
 .vscode/
+_backup/
+Claude outputs/

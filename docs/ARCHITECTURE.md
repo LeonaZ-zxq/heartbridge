@@ -8,7 +8,7 @@ Three consequences, and they are the reason for the decision:
 
 1. **Testable.** Business logic can be unit-tested without spinning up a bot or a web server.
 2. **Front-end agnostic.** Swapping or adding a front end touches no core code. The project originally planned to build on the Hermes agent framework; dropping it in favour of a plain CLI (and later `discord.py`) cost nothing, because the framework was never load-bearing.
-3. **Explainable in an interview.** "Where does the business logic live?" has a one-sentence answer.
+3. **Explainable to a new contributor.** "Where does the business logic live?" has a one-sentence answer.
 
 ## Module map
 

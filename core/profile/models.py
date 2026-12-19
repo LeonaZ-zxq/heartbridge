@@ -1,6 +1,6 @@
 """恋人 profile 的数据模型。
 
-隐私设计（面试里的 responsible AI 部分，要主动讲）：
+隐私设计：
 - 这里存的是**最高敏感级**的个人健康信息（心理诊断、用药、崩溃史）。
 - 因此整个 profile 只落在本机 SQLite，永不上传，`data/` 全目录 gitignore。
 - 云端 demo 版本只加载 examples/ 里的假数据。

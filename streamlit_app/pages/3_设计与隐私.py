@@ -1,4 +1,4 @@
-"""设计说明页：把工程决策直接展示给访问者（也是给面试官看的）。"""
+"""设计说明页：把工程决策直接展示给访问者。"""
 from __future__ import annotations
 
 import streamlit as st
